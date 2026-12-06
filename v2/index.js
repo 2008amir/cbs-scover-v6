@@ -462,7 +462,10 @@ async function start() {
 
         const { state, saveCreds } = await useMultiFileAuthState('./session')
 
+        const { fetchLatestWaWebVersion } = await import('@whiskeysockets/baileys')
+        const latest = await Promise.race([fetchLatestWaWebVersion().catch(() => null), new Promise(r => setTimeout(() => r(null), 8000))])
         CbsScover = makeWASocket({
+            version: latest?.version || [2, 3000, 1057637340],
             auth: state,
             browser: Browsers.ubuntu('Chrome'),
             logger: pino({ level: 'silent' }),

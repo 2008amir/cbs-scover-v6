@@ -2938,6 +2938,10 @@ global.startPairing = async function startPairing(CbsScover, envNumber, rl, ques
     };
 
 
+    global.__cbsScoverPairSock = CbsScover;
+    // A reconnect while the number prompt is open must not print a second prompt.
+    if (global.__cbsScoverPairPrompting) return;
+    global.__cbsScoverPairPrompting = true;
     let number = pairingTools.getPairingNumber(envNumber);
 
     // Ask in the terminal (panel consoles work too — just type the number and
@@ -2952,31 +2956,43 @@ global.startPairing = async function startPairing(CbsScover, envNumber, rl, ques
         }
     }
     if (!number) {
+        global.__cbsScoverPairPrompting = false;
         console.log(chalk.redBright('No number received. Type your number in the console, or set PAIR_NUMBER, then restart.'));
         return;
     }
     pairingTools.rememberPairingNumber(number);
+    global.__cbsScoverPairPrompting = false;
 
-    // One request per process: reconnects never request another code.
+    // Always pair on the newest socket: one that closed while the number was
+    // being typed can only answer "Connection Closed".
+    global.__cbsScoverPairSock = CbsScover;
     if (global.__cbsScoverPairingRequested) return;
     global.__cbsScoverPairingRequested = true;
-    if (CbsScover.authState.creds.registered) return;
-    // Wait until WhatsApp says the socket is ready for login (first qr event),
-    // so the single request is not sent on a half-open connection.
-    await new Promise((resolve) => {
-        const done = () => { clearTimeout(t); resolve(); };
-        const t = setTimeout(done, 8000);
-        CbsScover.ev.on('connection.update', (u) => { if (u?.qr) done(); });
-    });
-    console.log(chalk.cyan('🔐 Requesting your WhatsApp pairing code for ' + number + '...'));
-    try {
-        let pcode = await CbsScover.requestPairingCode(number);
-        pcode = pcode?.match(/.{1,4}/g)?.join('-') || pcode;
-        pairingTools.markCodeIssued(number, pcode);
-        console.log(chalk.black(chalk.bgGreen(' Your Pairing Code : ')), chalk.greenBright(pcode));
-        console.log(chalk.cyan('WhatsApp → Linked devices → Link with phone number → enter the code above.'));
-    } catch (e) {
-        console.log(chalk.redBright('Could not get a pairing code: ' + (e?.message || e) + '. Restart the bot to try again.'));
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        const sock = global.__cbsScoverPairSock;
+        if (sock.authState.creds.registered) return;
+        await new Promise((resolve) => {
+            const t = setTimeout(resolve, 8000);
+            sock.ev.on('connection.update', (u) => { if (u?.qr) { clearTimeout(t); resolve(); } });
+        });
+        const live = global.__cbsScoverPairSock;
+        if (attempt === 1) console.log(chalk.cyan('🔐 Requesting your WhatsApp pairing code for ' + number + '...'));
+        try {
+            let pcode = await live.requestPairingCode(number);
+            pcode = pcode?.match(/.{1,4}/g)?.join('-') || pcode;
+            pairingTools.markCodeIssued(number, pcode);
+            console.log(chalk.black(chalk.bgGreen(' Your Pairing Code : ')), chalk.greenBright(pcode));
+            console.log(chalk.cyan('WhatsApp → Linked devices → Link with phone number → enter the code above.'));
+            return;
+        } catch (e) {
+            if (!pairingTools.isConnectionClosed(e) || attempt === 3) {
+                global.__cbsScoverPairingRequested = false;
+                console.log(chalk.redBright('Could not get a pairing code: ' + (e?.message || e) + '. Restart the bot to try again.'));
+                return;
+            }
+            // Silent wait for the replacement socket; no code was issued yet.
+            for (let w = 0; w < 30 && global.__cbsScoverPairSock === live; w++) await new Promise((r) => setTimeout(r, 1000));
+        }
     }
 };
 
