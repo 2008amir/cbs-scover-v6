@@ -2937,8 +2937,6 @@ global.startPairing = async function startPairing(CbsScover, envNumber, rl, ques
         return true;
     };
 
-    let closed = false;
-    CbsScover.ev.on('connection.update', (u) => { if (u?.connection === 'close') closed = true; });
 
     let number = pairingTools.getPairingNumber(envNumber);
 
@@ -2959,48 +2957,26 @@ global.startPairing = async function startPairing(CbsScover, envNumber, rl, ques
     }
     pairingTools.rememberPairingNumber(number);
 
-    // A reconnect must not replace a code the user may be typing right now.
-    const existing = pairingTools.activeCode(number);
-    if (existing) {
-        console.log(chalk.cyan('⏳ Pairing code ' + existing + ' is still valid. Enter it in WhatsApp; no new code was requested.'));
-        return;
-    }
-    if (global.__cbsScoverPairingBusy) return;
-    global.__cbsScoverPairingBusy = true;
+    // One request per process: reconnects never request another code.
+    if (global.__cbsScoverPairingRequested) return;
+    global.__cbsScoverPairingRequested = true;
+    if (CbsScover.authState.creds.registered) return;
+    // Wait until WhatsApp says the socket is ready for login (first qr event),
+    // so the single request is not sent on a half-open connection.
+    await new Promise((resolve) => {
+        const done = () => { clearTimeout(t); resolve(); };
+        const t = setTimeout(done, 8000);
+        CbsScover.ev.on('connection.update', (u) => { if (u?.qr) done(); });
+    });
+    console.log(chalk.cyan('🔐 Requesting your WhatsApp pairing code for ' + number + '...'));
     try {
-    for (let attempt = 1; attempt <= 3; attempt++) {
-        if (CbsScover.authState.creds.registered) return;
-        try {
-            // Match CBS-SCOVER's pairing flow: the socket is ready for pairing after
-            // a short delay. Do not inspect private ws fields; their shape differs
-            // between Baileys builds and caused a silent 30-second wait.
-            if (attempt === 1) await new Promise((r) => setTimeout(r, 3000));
-            if (closed) throw new Error('Connection Closed');
-            console.log(chalk.cyan('🔐 Requesting your WhatsApp pairing code...'));
-            let pcode = await Promise.race([
-                CbsScover.requestPairingCode(number),
-                new Promise((_, reject) => setTimeout(() => reject(new Error('WhatsApp pairing request timed out')), 20000))
-            ]);
-            if (!pcode) throw new Error('WhatsApp returned an empty pairing code');
-            pcode = pcode?.match(/.{1,4}/g)?.join('-') || pcode;
-            pairingTools.markCodeIssued(number, pcode);
-            console.log(chalk.black(chalk.bgGreen(' Your Pairing Code : ')), chalk.greenBright(pcode));
-            console.log(chalk.cyan('WhatsApp → Linked devices → Link with phone number → enter the code above.'));
-            return;
-        } catch (e) {
-            const msg = e?.message || String(e);
-            console.log(chalk.yellow('Pairing code attempt ' + attempt + ' failed: ' + msg));
-            if (closed || pairingTools.isConnectionClosed(e)) {
-                pairingTools.rememberPairingNumber(number);
-                console.log(chalk.yellow('The WhatsApp connection closed before a code was issued. Retrying automatically with the same number after reconnect...'));
-                return;
-            }
-            await new Promise((r) => setTimeout(r, 5000));
-        }
-    }
-    console.log(chalk.redBright('Could not get a pairing code. Restart the bot and try again.'));
-    } finally {
-        global.__cbsScoverPairingBusy = false;
+        let pcode = await CbsScover.requestPairingCode(number);
+        pcode = pcode?.match(/.{1,4}/g)?.join('-') || pcode;
+        pairingTools.markCodeIssued(number, pcode);
+        console.log(chalk.black(chalk.bgGreen(' Your Pairing Code : ')), chalk.greenBright(pcode));
+        console.log(chalk.cyan('WhatsApp → Linked devices → Link with phone number → enter the code above.'));
+    } catch (e) {
+        console.log(chalk.redBright('Could not get a pairing code: ' + (e?.message || e) + '. Restart the bot to try again.'));
     }
 };
 
