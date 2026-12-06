@@ -24,3 +24,4 @@
 
 - lib/media-limits.js: size caps, one media lease; convert video from files, copy H264 (host is small).
 - lib/owners.js owns owners: fresh reads, learned LIDs, no restart.
+- lib/pairing.js keeps the validated phone number in memory across socket replacements and classifies closed-connection retries.

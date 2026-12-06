@@ -1,3 +1,5 @@
+- [x] Reduce npm install concurrency to one download and one child build to lower memory pressure; npm accepts both settings and install-policy tests pass. Reinstall on the host is still needed to verify peak usage.
+- [x] Preserve the pairing number in memory across socket replacements and retry closed-connection failures without prompting again. Pairing tests pass; live WhatsApp pairing still needs host verification.
 - [x] Reproduce sz-5kP-r758 failure and improve fallback diagnostics: HTTP 200 HTML downloads are explicitly rejected, working fallback audio alone reaches conversion, and direct YouTube denials retain their actual cause. All 35 targeted download/media/error checks pass.
 - [ ] Restore live sz-5kP-r758 audio delivery: blocked by external services returning 402/500, HTML instead of MP3 or denied CDN files, and YouTube denying direct access; no working public audio source was verified. Connected WhatsApp deployment is unavailable.
 - [x] Replace former branding throughout source, package metadata and console labels; preserve third-party service hosts. All 142 regression checks pass; live hosting console remains unverified without deployment access.

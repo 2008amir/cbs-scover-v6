@@ -14,6 +14,7 @@ const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
 const { createConnectionHealth } = require('./lib/connection-health');
+const pairingTools = require('./lib/pairing');
 global.connectionHealth = createConnectionHealth();
 
 // Separate, isolated internet video knowledge engine. Live chat only ever calls
@@ -2916,7 +2917,7 @@ global.startPairing = async function startPairing(CbsScover, envNumber, rl, ques
             return mk();
         }
     })());
-    const clean = (v) => String(v || '').replace(/[^0-9]/g, '');
+    const clean = pairingTools.normalizePhoneNumber;
     const mccList = (() => {
         try {
             const keys = Object.keys(PHONENUMBER_MCC || {});
@@ -2939,7 +2940,7 @@ global.startPairing = async function startPairing(CbsScover, envNumber, rl, ques
     let closed = false;
     CbsScover.ev.on('connection.update', (u) => { if (u?.connection === 'close') closed = true; });
 
-    let number = clean(envNumber || process.env.PAIR_NUMBER);
+    let number = pairingTools.getPairingNumber(envNumber);
 
     // Ask in the terminal (panel consoles work too — just type the number and
     // press enter in the console input box).
@@ -2956,6 +2957,7 @@ global.startPairing = async function startPairing(CbsScover, envNumber, rl, ques
         console.log(chalk.redBright('No number received. Type your number in the console, or set PAIR_NUMBER, then restart.'));
         return;
     }
+    pairingTools.rememberPairingNumber(number);
 
     for (let attempt = 1; attempt <= 3; attempt++) {
         if (CbsScover.authState.creds.registered) return;
@@ -2964,6 +2966,7 @@ global.startPairing = async function startPairing(CbsScover, envNumber, rl, ques
             // a short delay. Do not inspect private ws fields; their shape differs
             // between Baileys builds and caused a silent 30-second wait.
             if (attempt === 1) await new Promise((r) => setTimeout(r, 3000));
+            if (closed) throw new Error('Connection Closed');
             console.log(chalk.cyan('🔐 Requesting your WhatsApp pairing code...'));
             let pcode = await Promise.race([
                 CbsScover.requestPairingCode(number),
@@ -2977,8 +2980,9 @@ global.startPairing = async function startPairing(CbsScover, envNumber, rl, ques
         } catch (e) {
             const msg = e?.message || String(e);
             console.log(chalk.yellow('Pairing code attempt ' + attempt + ' failed: ' + msg));
-            if (closed || /Connection Closed|Connection Terminated/i.test(msg)) {
-                console.log(chalk.yellow('The WhatsApp connection closed before a code was issued. Reconnecting...'));
+            if (closed || pairingTools.isConnectionClosed(e)) {
+                pairingTools.rememberPairingNumber(number);
+                console.log(chalk.yellow('The WhatsApp connection closed before a code was issued. Retrying automatically with the same number after reconnect...'));
                 return;
             }
             await new Promise((r) => setTimeout(r, 5000));
