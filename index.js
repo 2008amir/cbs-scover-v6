@@ -2959,6 +2959,15 @@ global.startPairing = async function startPairing(CbsScover, envNumber, rl, ques
     }
     pairingTools.rememberPairingNumber(number);
 
+    // A reconnect must not replace a code the user may be typing right now.
+    const existing = pairingTools.activeCode(number);
+    if (existing) {
+        console.log(chalk.cyan('⏳ Pairing code ' + existing + ' is still valid. Enter it in WhatsApp; no new code was requested.'));
+        return;
+    }
+    if (global.__cbsScoverPairingBusy) return;
+    global.__cbsScoverPairingBusy = true;
+    try {
     for (let attempt = 1; attempt <= 3; attempt++) {
         if (CbsScover.authState.creds.registered) return;
         try {
@@ -2974,6 +2983,7 @@ global.startPairing = async function startPairing(CbsScover, envNumber, rl, ques
             ]);
             if (!pcode) throw new Error('WhatsApp returned an empty pairing code');
             pcode = pcode?.match(/.{1,4}/g)?.join('-') || pcode;
+            pairingTools.markCodeIssued(number, pcode);
             console.log(chalk.black(chalk.bgGreen(' Your Pairing Code : ')), chalk.greenBright(pcode));
             console.log(chalk.cyan('WhatsApp → Linked devices → Link with phone number → enter the code above.'));
             return;
@@ -2989,6 +2999,9 @@ global.startPairing = async function startPairing(CbsScover, envNumber, rl, ques
         }
     }
     console.log(chalk.redBright('Could not get a pairing code. Restart the bot and try again.'));
+    } finally {
+        global.__cbsScoverPairingBusy = false;
+    }
 };
 
 
