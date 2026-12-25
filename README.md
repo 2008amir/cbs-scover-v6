@@ -71,7 +71,10 @@ folder. `.env.example` lists blank slots: do not overwrite your existing `.env` 
   target); search and WhatsApp delivery cannot be guaranteed. Audio follows once ready.
   `.video <title>` searches Dailymotion; unrelated results are rejected. `.video` also
   accepts public Dailymotion (`dai.ly` included) and YouTube links. `.ytmp4` retains
-  YouTube title search. Music/`.play` providers are unchanged. Source catalogs differ:
+  YouTube title search. Music/`.play` tries David Cyril's current documented
+  `apis.davidcyril.name.ng/download/ytmp3` and `/download/ytmp3-v2` endpoints
+  before the legacy services. A real MP3 was verified for `VxkOd7z96-k` on
+  25 December 2026; external service availability is not guaranteed. Source catalogs differ:
   a song missing from Dailymotion requires a public matching video link.
   Video downloads use `youtube-dl-exec`'s installed yt-dlp directly, not the failing
   third-party MP4 services. Install dependencies on the host after updating; Python 3
