@@ -74,7 +74,13 @@ folder. `.env.example` lists blank slots: do not overwrite your existing `.env` 
   YouTube title search. Music/`.play` tries David Cyril's current documented
   `apis.davidcyril.name.ng/download/ytmp3` and `/download/ytmp3-v2` endpoints
   before the legacy services. A real MP3 was verified for `VxkOd7z96-k` on
-  25 December 2026; external service availability is not guaranteed. Source catalogs differ:
+  25 December 2026; external service availability is not guaranteed.
+  Optional `DAVID_CYRIL_API_KEY` authenticates only those current David Cyril
+  endpoints through `X-API-Key`, never in URLs, media downloads or other services.
+  Save it privately in the hosting panel environment (or an uncommitted `.env`)
+  and restart the hosted bot. Lovable's saved secrets do not automatically transfer
+  to your separate hosting panel. Free fallback services remain available.
+  Source catalogs differ:
   a song missing from Dailymotion requires a public matching video link.
   Video downloads use `youtube-dl-exec`'s installed yt-dlp directly, not the failing
   third-party MP4 services. Install dependencies on the host after updating; Python 3
