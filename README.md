@@ -80,6 +80,11 @@ folder. `.env.example` lists blank slots: do not overwrite your existing `.env` 
   Save it privately in the hosting panel environment (or an uncommitted `.env`)
   and restart the hosted bot. Lovable's saved secrets do not automatically transfer
   to your separate hosting panel. Free fallback services remain available.
+  Both top-level and nested `result.download` media links are supported, including
+  the current David Cyril V2 response. Song details normalize seconds and ISO
+  durations to `m:ss`/`h:mm:ss`, and prefer the actual upload date over relative age.
+  Title searches make a bounded same-video detail lookup for missing metadata;
+  if the source cannot supply a date, the bot retains its available upload age.
   Source catalogs differ:
   a song missing from Dailymotion requires a public matching video link.
   Video downloads use `youtube-dl-exec`'s installed yt-dlp directly, not the failing
