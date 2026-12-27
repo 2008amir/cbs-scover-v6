@@ -80,6 +80,15 @@ folder. `.env.example` lists blank slots: do not overwrite your existing `.env` 
   Save it privately in the hosting panel environment (or an uncommitted `.env`)
   and restart the hosted bot. Lovable's saved secrets do not automatically transfer
   to your separate hosting panel. Free fallback services remain available.
+  KnightBot-Mini's `knightbotapi.stream/api/download/ytaudio` is tried after
+  the two current David Cyril endpoints, using Knight's documented public
+  shared key `knight` and `128kbps` format. On 27 December 2026 it returned
+  the requested `VxkOd7z96-k` song as a fully decoded 84.3-second MP3.
+  PRINCE-MDX-V6's remote `/download/audio` service was not added: the same
+  link returned a different song. Hector returned HTTP 500, Prexzy returned
+  an IP-bound YouTube URL, and the separate Prince API required a key.
+  The connected GitHub account received HTTP 404 for `NjabuloJf/fana-md`
+  and its `zipball/main` address, so no archive could be inspected.
   Both top-level and nested `result.download` media links are supported, including
   the current David Cyril V2 response. Song details normalize seconds and ISO
   durations to `m:ss`/`h:mm:ss`, and prefer the actual upload date over relative age.
